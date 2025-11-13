@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Test Series</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+  body { font-family: 'Poppins', sans-serif; margin: 0; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  .container { background: #fff; padding: 30px; width: 90%; max-width: 500px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); transition: 0.3s; }
+  h2 { color: #333; margin-bottom: 15px; text-align: center; }
+  input, select, button { width: 90%; padding: 10px; margin: 6px 0; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; }
+  button { background: #667eea; color: #fff; font-weight: bold; border: none; cursor: pointer; transition: 0.3s; }
+  button:hover { background: #4c5ad1; }
+  .logout-btn { background: #e63946; }
+  .logout-btn:hover { background: #b0212d; }
+  .hidden { display: none; }
+  .question { text-align: left; margin-bottom: 15px; padding: 10px; border-radius: 8px; transition: 0.2s; border: 1px solid #ddd; }
+  .question:hover { background: #f0f0f0; }
+  .option { display: block; margin: 5px 0; cursor: pointer; transition: 0.2s; }
+  .option input { margin-right: 8px; }
+  .option.correct { color: green; font-weight: bold; }
+  .option.wrong { color: red; font-weight: bold; }
+  #result { font-weight: bold; margin-top: 15px; color: green; }
+  a { color: #667eea; text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  .timer { background: #f2f2f2; padding: 8px; border-radius: 5px; margin-bottom: 10px; font-weight: bold; color: #333; text-align: center; }
+  .disabled { pointer-events: none; opacity: 0.6; }
+  #analytics { margin-top: 20px; }
+  .analytics-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  .analytics-table th, .analytics-table td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  .analytics-table th { background: #667eea; color: white; }
+  .dark-mode { background: #1f1f1f; color: #eee; }
+  .dark-mode .container { background: #2c2c2c; color: #eee; }
+  .dark-mode input, .dark-mode select { background: #444; color: #eee; border: 1px solid #555; }
+  .dark-mode button { background: #667eea; }
+  .dark-mode .analytics-table th { background: #4c5ad1; }
+  .highlight-unanswered { border: 2px solid #e63946 !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- LOGIN PAGE -->
+  <div id="loginPage">
+    <h2>🔐 Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p id="loginMsg" style="color:red;"></p>
+    <p>Don’t have an account? <a onclick="showSignup()">Sign Up</a></p>
+  </div>
+
+  <!-- SIGNUP PAGE -->
+  <div id="signupPage" class="hidden">
+    <h2>📝 Sign Up</h2>
+    <input type="text" id="newUsername" placeholder="Username">
+    <input type="password" id="newPassword" placeholder="Password">
+    <select id="role">
+      <option value="">Select Role</option>
+      <option value="admin">Admin</option>
+      <option value="student">Student</option>
+    </select>
+    <button onclick="signup()">Create Account</button>
+    <p id="signupMsg"></p>
+    <p>Already have an account? <a onclick="showLogin()">Login</a></p>
+  </div>
+
+  <!-- ADMIN PAGE -->
+  <div id="adminPage" class="hidden">
+    <h2>🧑‍💼 Admin Panel</h2>
+    <input type="text" id="question" placeholder="Enter Question">
+    <input type="text" id="option1" placeholder="Option 1">
+    <input type="text" id="option2" placeholder="Option 2">
+    <input type="text" id="option3" placeholder="Option 3">
+    <input type="text" id="option4" placeholder="Option 4">
+    <input type="number" id="answer" placeholder="Correct Answer (1-4)">
+    <div style="margin-top:10px;">
+      <input type="number" id="timerVal" placeholder="Timer" style="width:45%;"> 
+      <select id="timerUnit" style="width:45%">
+        <option value="minutes">Minutes</option>
+        <option value="seconds">Seconds</option>
+      </select>
+    </div>
+    <button onclick="addQuestion()">Add Question</button>
+    <button onclick="setTestTimer()">Set Test Timer</button>
+    <button onclick="resetResults()">Reset Results</button>
+    <p id="adminMsg" style="color:green;"></p>
+
+    <div id="analytics">
+      <h3>📊 Analytics</h3>
+      <table class="analytics-table">
+        <thead>
+          <tr><th>Student</th><th>Score</th><th>Date</th></tr>
+        </thead>
+        <tbody id="analyticsBody"></tbody>
+      </table>
+    </div>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+    <button onclick="toggleDarkMode()">🌓 Toggle Dark Mode</button>
+  </div>
+
+  <!-- STUDENT TEST PAGE -->
+  <div id="testPage" class="hidden">
+    <h2>🧠 Online Test</h2>
+    <div class="timer">⏰ Time Left: <span id="time">05:00</span></div>
+    <div id="testArea"></div>
+    <button id="submitBtn" onclick="submitTest()">Submit Test</button>
+    <p id="result"></p>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+</div>
+
+<script>
+/* ====================== AUTH ====================== */
+const newUsername = document.getElementById("newUsername");
+const newPassword = document.getElementById("newPassword");
+const roleSelect = document.getElementById("role");
+const signupMsg = document.getElementById("signupMsg");
+const username = document.getElementById("username");
+const password = document.getElementById("password");
+const loginMsg = document.getElementById("loginMsg");
+
+function switchPage(id){document.querySelectorAll(".container > div").forEach(d=>d.classList.add("hidden")); document.getElementById(id).classList.remove("hidden");}
+function showSignup(){switchPage("signupPage");}
+function showLogin(){switchPage("loginPage");}
+
+function signup(){
+  const user = newUsername.value.trim();
+  const pass = newPassword.value.trim();
+  const role = roleSelect.value;
+  if(!user||!pass||!role){signupMsg.style.color="red"; signupMsg.innerText="⚠️ Fill all fields"; return;}
+  let users = JSON.parse(localStorage.getItem("users"))||[];
+  if(users.some(u=>u.username===user)){signupMsg.style.color="red"; signupMsg.innerText="❌ Username exists"; return;}
+  users.push({username:user,password:pass,role});
+  localStorage.setItem("users",JSON.stringify(users));
+  signupMsg.style.color="green"; signupMsg.innerText="✅ Account created!";
+  newUsername.value=newPassword.value=""; roleSelect.value="";
+}
+
+function login(){
+  const user=username.value.trim(); const pass=password.value.trim();
+  const users=JSON.parse(localStorage.getItem("users"))||[];
+  const found=users.find(u=>u.username===user&&u.password===pass);
+  if(!found){loginMsg.innerText="❌ Invalid login"; return;}
+  loginMsg.innerText=""; localStorage.setItem("currentUser",found.username); localStorage.setItem("currentRole",found.role);
+  if(found.role==="admin"){switchPage("adminPage"); loadAnalytics();} else {startStudentTest();}
+}
+
+/* ====================== ADMIN ====================== */
+let testTimer = 300; // default 5 minutes
+function addQuestion(){
+  const q={question:question.value.trim(),options:[option1.value,option2.value,option3.value,option4.value],answer:parseInt(answer.value)};
+  if(!q.question||q.options.some(o=>!o)||!q.answer){adminMsg.style.color="red"; adminMsg.innerText="⚠️ Fill all fields"; return;}
+  let questions=JSON.parse(localStorage.getItem("questions"))||[];
+  questions.push(btoa(JSON.stringify(q)));
+  localStorage.setItem("questions",JSON.stringify(questions));
+  adminMsg.style.color="green"; adminMsg.innerText="✅ Question added!";
+  [question,option1,option2,option3,option4,answer].forEach(e=>e.value="");
+}
+
+function setTestTimer(){
+  const val = parseInt(timerVal.value);
+  const unit = timerUnit.value;
+  if(!val || val <= 0){adminMsg.style.color="red"; adminMsg.innerText="⚠️ Enter valid timer"; return;}
+  testTimer = unit==="minutes"?val*60:val;
+  adminMsg.style.color="green"; adminMsg.innerText=`✅ Timer set to ${val} ${unit}`;
+}
+
+function loadAnalytics(){
+  const tbody = document.getElementById("analyticsBody"); tbody.innerHTML="";
+  const results=JSON.parse(localStorage.getItem("results"))||[];
+  results.forEach(r=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${r.user}</td><td>${r.score}/${r.total}</td><td>${r.date}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function resetResults(){
+  if(confirm("Reset all student results?")){localStorage.removeItem("results"); loadAnalytics();}
+}
+
+function toggleDarkMode(){document.body.classList.toggle("dark-mode");}
+
+/* ====================== STUDENT TEST ====================== */
+let timerInterval;
+let currentQuestions = [];
+function startStudentTest(){
+  if(localStorage.getItem("currentRole")!=="student"){alert("Unauthorized!"); return;}
+  switchPage("testPage");
+  loadQuestions();
+  startTimer(testTimer);
+  window.onbeforeunload=function(){return "⚠️ Reloading will lose your test!";}
+}
+
+function loadQuestions(){
+  const testArea=document.getElementById("testArea");
+  testArea.innerHTML="";
+  const questionsEnc=JSON.parse(localStorage.getItem("questions"))||[];
+  if(questionsEnc.length===0){testArea.innerHTML="<p>No questions available.</p>"; document.getElementById("submitBtn").disabled=true; return;}
+  currentQuestions=questionsEnc.map(q=>JSON.parse(atob(q)));
+  currentQuestions.sort(()=>Math.random()-0.5);
+  currentQuestions.forEach((q,i)=>{
+    const div=document.createElement("div"); div.classList.add("question");
+    let options=q.options.map((opt,j)=>`<label class="option" id="q${i}o${j}">
+      <input type="radio" name="q${i}" value="${j+1}" onchange="answerSelected(${i},${j+1})">${opt}
+    </label>`).join("");
+    div.innerHTML=`<p><b>${i+1}. ${q.question}</b></p>${options}`;
+    testArea.appendChild(div);
+  });
+  highlightUnanswered();
+}
+
+function highlightUnanswered(){
+  currentQuestions.forEach((q,i)=>{
+    const answered=document.querySelector(`input[name="q${i}"]:checked`);
+    const divs = document.querySelectorAll(`#testArea .question:nth-child(${i+1}) .option`);
+    divs.forEach(d=>d.classList.remove("highlight-unanswered"));
+    if(!answered) divs[0].parentElement.classList.add("highlight-unanswered");
+  });
+}
+
+function answerSelected(qIndex,val){
+  const correct=currentQuestions[qIndex].answer;
+  const options=document.querySelectorAll(`#testArea .question:nth-child(${qIndex+1}) .option`);
+  options.forEach((opt,j)=>{
+    opt.classList.remove("correct","wrong");
+    if(j+1===correct) opt.classList.add("correct");
+    if(j+1===val && val!==correct) opt.classList.add("wrong");
+  });
+  highlightUnanswered();
+  checkAllAnswered();
+}
+
+/* ====================== TIMER ====================== */
+function startTimer(seconds){
+  clearInterval(timerInterval);
+  const display=document.getElementById("time");
+  let s=seconds;
+  timerInterval=setInterval(()=>{
+    const min=Math.floor(s/60); const sec=s%60;
+    display.innerText=`${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+    if(s<=0){clearInterval(timerInterval); alert("⏰ Time’s up!"); submitTest();}
+    s--;
+  },1000);
+}
+
+/* ====================== SUBMISSION ====================== */
+function checkAllAnswered(){
+  const total=currentQuestions.length;
+  const answered=document.querySelectorAll('input[type="radio"]:checked').length;
+  if(answered===total){
+    setTimeout(()=>{alert("✅ All questions answered! Auto-submitting..."); submitTest();},300);
+  }
+}
+
+function submitTest(){
+  clearInterval(timerInterval); window.onbeforeunload=null;
+  let score=0;
+  currentQuestions.forEach((q,i)=>{
+    const sel=document.querySelector(`input[name="q${i}"]:checked`);
+    if(sel && parseInt(sel.value)===q.answer) score++;
+    // highlight correct answer if not selected
+    const options=document.querySelectorAll(`#testArea .question:nth-child(${i+1}) .option`);
+    options.forEach((opt,j)=>{opt.classList.remove("correct","wrong"); if(j+1===q.answer) opt.classList.add("correct");});
+  });
+  document.getElementById("result").innerText=`🎯 You scored ${score}/${currentQuestions.length}`;
+  document.getElementById("submitBtn").classList.add("disabled");
+  document.querySelectorAll('input[type="radio"]').forEach(r=>r.disabled=true);
+
+  // save results
+  const results=JSON.parse(localStorage.getItem("results"))||[];
+  results.push({user:localStorage.getItem("currentUser"),score,total:currentQuestions.length,date:new Date().toLocaleString()});
+  localStorage.setItem("results",JSON.stringify(results));
+}
+
+/* ====================== LOGOUT ====================== */
+function logout(){
+  if(confirm("Do you want to logout?")){
+    clearInterval(timerInterval);
+    window.onbeforeunload=null;
+    localStorage.removeItem("currentUser");
+    localStorage.removeItem("currentRole");
+    switchPage("loginPage");
+    username.value=password.value="";
+    document.getElementById("result").innerText="";
+  }
+}
+</script>
+</body>
+</html>
